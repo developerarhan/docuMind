@@ -1,21 +1,24 @@
+from typing import Any
+
+from langchain.tools import ToolRuntime
 from langchain_core.tools import tool
 
 from ai_engine.chains.structured import summary_structured_chain
+from ai_engine.tools.context_helper import get_document_context
+
 
 @tool
-def summarize_document(text: str)-> str:
+def summarize_document(runtime: ToolRuntime[Any, Any]) -> str:
     """
-    Summarize the provided document text into a concise, structured summary.
+    Summarize the retrieved document context into a concise, structured summary.
     Use this tool when the user asks to summarize a document.
-    The tool processes the input text using an LLM-based structured summarization chain and returns the generated summary as a string.
-
-    Args:
-        text (str): The complete or extracted text content of the document that needs to be summarized.
+    Takes no arguments: the document text is injected automatically from runtime context.
 
     Returns:
         str: A concise summary of the document.
     """
-    if not text or not str(text).strip():
+    text = get_document_context(runtime)
+    if not text:
         return "No document text was provided to summarize."
 
     response = summary_structured_chain.invoke({

@@ -1,21 +1,24 @@
+from typing import Any
+
+from langchain.tools import ToolRuntime
 from langchain_core.tools import tool
 
-from ai_engine.chains.structured import  questions_structured_chain
+from ai_engine.chains.structured import questions_structured_chain
+from ai_engine.tools.context_helper import get_document_context
 
 
 @tool
-def generate_questions(text:str)-> str:
+def generate_questions(runtime: ToolRuntime[Any, Any]) -> str:
     """
-    Extract the five most important questions from the provided document text.
+    Extract the five most important questions from the retrieved document context.
     Use this tool when the user asks to extract important questions from a document.
-    
-    Args:
-        text (str): The complete or extracted text content of the document from which key questions should be identified.
-    
+    Takes no arguments: the document text is injected automatically from runtime context.
+
     Returns:
         str: Five important questions extracted from the document.
     """
-    if not text or not str(text).strip():
+    text = get_document_context(runtime)
+    if not text:
         return "No document text was provided to generate questions."
 
     response = questions_structured_chain.invoke({

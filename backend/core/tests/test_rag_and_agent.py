@@ -217,6 +217,23 @@ class ChatWithDocumentQATests(TestCase):
 
 
 class ToolsExecutionAndSelectionTests(TestCase):
+    @staticmethod
+    def _mock_runtime(document_context: str):
+        runtime = MagicMock()
+        runtime.context = {"document_context": document_context}
+        return runtime
+
+    def test_document_tools_expose_no_llm_arguments(self):
+        from langchain_core.utils.function_calling import convert_to_openai_tool
+        from ai_engine.tools.concepts_tools import extract_concepts
+        from ai_engine.tools.document_tools import summarize_document
+        from ai_engine.tools.questions_tools import generate_questions
+
+        for tool_obj in (summarize_document, extract_concepts, generate_questions):
+            schema = convert_to_openai_tool(tool_obj)
+            params = schema["function"]["parameters"]
+            self.assertEqual(params["properties"], {}, f"{tool_obj.name} should expose no LLM args")
+
     @patch("ai_engine.tools.concepts_tools.concepts_structured_chain")
     def test_tool_extract_concepts_individually(self, mock_chain):
         from ai_engine.tools.concepts_tools import extract_concepts
@@ -229,7 +246,8 @@ class ToolsExecutionAndSelectionTests(TestCase):
             ]
         )
 
-        result = extract_concepts.invoke({"text": "Deep learning sample..."})
+        result = extract_concepts.func(self._mock_runtime("Deep learning sample..."))
+        mock_chain.invoke.assert_called_once_with({"text": "Deep learning sample..."})
         self.assertIn("1. Backpropagation", result)
         self.assertIn("Calculates gradients backward.", result)
         self.assertIn("2. Activation Function", result)
@@ -243,7 +261,8 @@ class ToolsExecutionAndSelectionTests(TestCase):
             questions=["What is an epoch?", "Why use batch normalization?"]
         )
 
-        result = generate_questions.invoke({"text": "Training neural networks..."})
+        result = generate_questions.func(self._mock_runtime("Training neural networks..."))
+        mock_chain.invoke.assert_called_once_with({"text": "Training neural networks..."})
         self.assertIn("1. What is an epoch?", result)
         self.assertIn("2. Why use batch normalization?", result)
 
@@ -253,8 +272,32 @@ class ToolsExecutionAndSelectionTests(TestCase):
         from ai_engine.schema.analysis_schema import SummaryResult
 
         mock_chain.invoke.return_value = SummaryResult(summary="A structured executive summary.")
-        result = summarize_document.invoke({"text": "Document text..."})
+        result = summarize_document.func(self._mock_runtime("Document text..."))
+        mock_chain.invoke.assert_called_once_with({"text": "Document text..."})
         self.assertEqual(result, "A structured executive summary.")
+
+    @patch("ai_engine.tools.document_tools.summary_structured_chain")
+    def test_tool_summarize_document_handles_missing_and_large_context(self, mock_chain):
+        from ai_engine.tools.document_tools import summarize_document
+        from ai_engine.schema.analysis_schema import SummaryResult
+
+        self.assertEqual(
+            summarize_document.func(self._mock_runtime("")),
+            "No document text was provided to summarize.",
+        )
+        mock_chain.invoke.assert_not_called()
+
+        large_text = ('[Source 1]\nContent: "Quotes", \\slash\\, and text.\n' * 300).strip()
+        mock_chain.invoke.return_value = SummaryResult(summary="Large summary.")
+        result = summarize_document.func(self._mock_runtime(large_text))
+        self.assertEqual(result, "Large summary.")
+        mock_chain.invoke.assert_called_once_with({"text": large_text})
+
+    def test_sanitize_extracted_text_strips_control_chars(self):
+        from ai_engine.rag.ingestion import sanitize_extracted_text
+
+        dirty = "Hello\x00World\x07\x0c\nLine\t2\r\nBad\ud800End"
+        self.assertEqual(sanitize_extracted_text(dirty), "HelloWorld\nLine\t2\nBadEnd")
 
     @patch("ai_engine.tools.document_tools.summary_structured_chain")
     @patch("ai_engine.tools.concepts_tools.concepts_structured_chain")
@@ -262,22 +305,33 @@ class ToolsExecutionAndSelectionTests(TestCase):
     def test_execute_tool_dispatches_correct_tool_by_name(
         self, mock_q_chain, mock_c_chain, mock_s_chain
     ):
+        from langchain.tools import ToolRuntime
         from ai_engine.schema.analysis_schema import SummaryResult, ConceptsResult, QuestionsResult, Concept
+
+        def _make_runtime(text):
+            return ToolRuntime(
+                state={},
+                context={"document_context": text},
+                config={},
+                stream_writer=lambda _: None,
+                tool_call_id="call_test",
+                store=None,
+            )
 
         mock_s_chain.invoke.return_value = SummaryResult(summary="Dispatched summary.")
         mock_c_chain.invoke.return_value = ConceptsResult(concepts=[Concept(name="C1", explanation="E1")])
         mock_q_chain.invoke.return_value = QuestionsResult(questions=["Q1?"])
 
         # 1. Agent calls summarize_document
-        res_summary = execute_tool({"name": "summarize_document", "args": {"text": "summary input"}})
+        res_summary = execute_tool({"name": "summarize_document", "args": {"runtime": _make_runtime("summary input")}})
         self.assertEqual(res_summary, "Dispatched summary.")
 
         # 2. Agent calls extract_concepts
-        res_concepts = execute_tool({"name": "extract_concepts", "args": {"text": "concepts input"}})
+        res_concepts = execute_tool({"name": "extract_concepts", "args": {"runtime": _make_runtime("concepts input")}})
         self.assertIn("1. C1", res_concepts)
 
         # 3. Agent calls generate_questions
-        res_questions = execute_tool({"name": "generate_questions", "args": {"text": "questions input"}})
+        res_questions = execute_tool({"name": "generate_questions", "args": {"runtime": _make_runtime("questions input")}})
         self.assertIn("1. Q1?", res_questions)
 
     def test_execute_tool_rejects_unknown_tool(self):

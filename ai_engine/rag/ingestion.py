@@ -1,10 +1,22 @@
 import os
+import re
 import logging
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 logger = logging.getLogger(__name__)
+
+# Strip non-printable ASCII control chars (except \t, \n, \r) and lone UTF-16 surrogates
+_INVALID_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff]")
+
+
+def sanitize_extracted_text(text: str) -> str:
+    if not text:
+        return ""
+    cleaned = _INVALID_CHARS_RE.sub("", text)
+    return cleaned.replace("\r\n", "\n").replace("\r", "\n")
+
 
 def load_document(file_path: str) -> list[Document]:
     extension = os.path.splitext(file_path)[1].lower()
@@ -21,6 +33,8 @@ def load_document(file_path: str) -> list[Document]:
     loader = PyPDFLoader(file_path)
 
     documents = loader.load()
+    for doc in documents:
+        doc.page_content = sanitize_extracted_text(doc.page_content)
     logger.info("Loaded %s page(s) from %s", len(documents), file_path)
 
     return documents
