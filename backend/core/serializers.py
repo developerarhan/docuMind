@@ -1,3 +1,4 @@
+import os
 from rest_framework import serializers
 from django.contrib.auth import get_user_model, authenticate
 from pypdf import PdfReader
@@ -6,6 +7,9 @@ from pypdf.errors import PdfReadError
 from .models import UserMemory, Document, Conversation
 
 User = get_user_model()
+
+MAX_PDF_SIZE = 10 * 1024 * 1024
+MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "50"))
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -116,7 +120,7 @@ class DocumentUploadSerializer(serializers.ModelSerializer):
             )
         
         # Configurable maximum file size (10 MB)
-        MAX_FILE_SIZE = 10 * 1024 * 1024
+        MAX_FILE_SIZE = MAX_PDF_SIZE
 
         if uploaded_file.size > MAX_FILE_SIZE:
             raise serializers.ValidationError(
@@ -136,11 +140,21 @@ class DocumentUploadSerializer(serializers.ModelSerializer):
 
             reader = PdfReader(uploaded_file, strict=True)
 
-            _ = len(reader.pages)
-
             if reader.is_encrypted:
                 raise serializers.ValidationError(
                     "Encrypted PDF files are not supported."
+                )
+
+            page_count = len(reader.pages)
+
+            if page_count == 0:
+                raise serializers.ValidationError(
+                    "PDF file must contain at least 1 page."
+                )
+
+            if page_count > MAX_PDF_PAGES:
+                raise serializers.ValidationError(
+                    f"PDF cannot exceed {MAX_PDF_PAGES} pages."
                 )
 
         except serializers.ValidationError:

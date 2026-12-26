@@ -446,7 +446,7 @@ function UploadCard({ onUpload }: { onUpload: () => void }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[11.5px] font-medium text-ink">Choose a PDF</span>
-          <span className="mt-0.5 block text-[9.5px] text-faint">PDF · up to 10 MB</span>
+          <span className="mt-0.5 block text-[9.5px] text-faint">PDF · up to 50 pages · 10 MB</span>
         </span>
         <Plus className="size-3.5 text-faint" aria-hidden="true" />
       </button>
@@ -481,7 +481,7 @@ function DashboardEmpty({ onUpload }: { onUpload: () => void }) {
           <span className="min-w-0 flex-1">
             <span className="block text-[12.5px] font-medium text-ink">Drag a PDF here</span>
             <span className="mt-0.5 block text-[10.5px] text-muted">
-              or click to choose a file · up to 10 MB
+              or click to choose a file · up to 50 pages · 10 MB
             </span>
           </span>
           <span className="inline-flex size-8 items-center justify-center rounded-md bg-cobalt text-white">

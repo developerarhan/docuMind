@@ -125,9 +125,11 @@ export function DocumentsPage() {
           <div className="mx-auto mt-5 flex max-w-xl flex-wrap items-center justify-center gap-x-5 gap-y-2 text-[10.5px] text-faint">
             <span>PDF only</span>
             <span className="size-1 rounded-full bg-line-strong" aria-hidden="true" />
+            <span>Up to 50 pages</span>
+            <span className="size-1 rounded-full bg-line-strong" aria-hidden="true" />
             <span>Up to 10 MB</span>
             <span className="size-1 rounded-full bg-line-strong" aria-hidden="true" />
-            <span>Existing PDFs are not encrypted</span>
+            <span>Unencrypted PDFs only</span>
           </div>
         </div>
       ) : (

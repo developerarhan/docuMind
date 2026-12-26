@@ -1,4 +1,7 @@
 export const MAX_PDF_SIZE = 10 * 1024 * 1024;
+export const MAX_PDF_PAGES = 50;
+
+export const UPLOAD_LIMITS_LABEL = `PDF only · up to ${MAX_PDF_PAGES} pages · 10 MB max`;
 
 export function validatePdfFile(file: File): string | null {
   if (!file) return "Choose a PDF file.";

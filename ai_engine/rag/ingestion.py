@@ -26,13 +26,23 @@ def load_document(file_path: str) -> list[Document]:
     return documents
 
 
+MIN_CHUNK_CHARS = 30
+
+
 def split_documents(documents: list[Document]):
     splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=200
+        chunk_size=2000,
+        chunk_overlap=150
     )
 
-    chunks = splitter.split_documents(documents)
-    logger.debug("Split %s document page(s) into %s chunks", len(documents), len(chunks))
+    raw_chunks = splitter.split_documents(documents)
+    chunks = [
+        chunk for chunk in raw_chunks
+        if len(chunk.page_content.strip()) >= MIN_CHUNK_CHARS
+    ]
+    skipped = len(raw_chunks) - len(chunks)
+    if skipped > 0:
+        logger.info("Skipped %s empty/short chunk(s) (< %s chars)", skipped, MIN_CHUNK_CHARS)
+    logger.debug("Split %s document page(s) into %s chunk(s)", len(documents), len(chunks))
 
     return chunks

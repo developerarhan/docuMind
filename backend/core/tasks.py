@@ -93,6 +93,8 @@ def process_document(self, document_id):
         raise
 
     except Exception as exc:
+        from ai_engine.rag.gemini_embeddings import GeminiQuotaExceededError
+
         logger.exception(
             "Error processing document %s (attempt %s/%s): %s",
             document_id,
@@ -100,8 +102,8 @@ def process_document(self, document_id):
             self.max_retries + 1,
             exc,
         )
-        if self.request.retries >= self.max_retries:
-            logger.error("Max retries exceeded for document %s. Marking status as FAILED.", document_id)
+        if isinstance(exc, GeminiQuotaExceededError) or self.request.retries >= self.max_retries:
+            logger.error("Stopping retries for document %s. Marking status as FAILED.", document_id)
             Document.objects.filter(id=document_id).update(
                 status=Document.DocumentStatus.FAILED
             )

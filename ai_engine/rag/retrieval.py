@@ -1,5 +1,8 @@
+import logging
 import numpy as np
 from langchain_core.documents import Document
+
+logger = logging.getLogger(__name__)
 
 
 def retrieve_documents(
@@ -61,14 +64,19 @@ def retrieve_documents(
         }
 
     # 4. Calculate cosine similarity
-    scores = []
+    scored_results = []
     query_norm = np.linalg.norm(query_embedding)
 
     for doc, d_id in zip(results, doc_ids):
         stored_embedding = embedding_map.get(d_id) if d_id else None
 
         if stored_embedding is None:
-            stored_embedding = embedding_model.embed_query(doc.page_content)
+            logger.warning(
+                "Skipping chunk %s for document %s: stored embedding missing (avoiding query-time re-embedding)",
+                d_id,
+                document_id,
+            )
+            continue
 
         doc_vector = np.array(stored_embedding)
         doc_norm = np.linalg.norm(doc_vector)
@@ -80,12 +88,12 @@ def retrieve_documents(
                 query_embedding, doc_vector
             ) / (query_norm * doc_norm)
 
-        scores.append(float(similarity))
+        scored_results.append((doc, float(similarity)))
 
     # 5. Apply threshold
     filtered_results = [
         (doc, score)
-        for doc, score in zip(results, scores)
+        for doc, score in scored_results
         if score >= threshold
     ]
 

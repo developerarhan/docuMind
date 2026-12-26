@@ -49,7 +49,7 @@ flowchart TD
 
     subgraph AI["AI & Embedding Services"]
         Groq["Groq API\n- Llama 3.3 70B Versatile"]
-        Gemini["Google AI Studio\n- text-embedding-004"]
+        Gemini["Google AI Studio\n- gemini-embedding-001 (768d)"]
     end
 
     UI -->|HTTPS / REST| Django
@@ -85,6 +85,8 @@ flowchart TD
 - **Long-Term User Memory**: Background Celery task analyzes completed dialogues to extract user preferences, learning goals, and domain context into a persistent relational user memory graph.
 
 ### ⚡ Resource-Optimized Cloud Architecture
+- **Resumable, Rate-Limit-Safe Embedding Pipeline**: Token-aware batching (`max_batch_size=25`, `max_batch_tokens=15000`), rolling 60s TPM pacing (`20,000 TPM` default cap leaving headroom for live chat queries), `Retry-After` backoff, and daily quota (`RPD`) detection prevent rate-limit storms. Chunks are upserted batch-by-batch so retries skip already-indexed chunks instead of re-embedding from scratch.
+- **Upload Guardrails & Chunk Optimization**: Enforces a **50-page / 10 MB** unencrypted PDF limit across both backend validation and the React upload UI, splits documents at `2000 / 150` chars while filtering tiny/empty chunks (`< 30` chars), and skips silent query-time chunk re-embedding during chat.
 - **Zero-Cost Cloud Deployment**: Runs completely on free-tier infrastructure (Vercel, Render, Supabase, Upstash, Google AI Studio, and Groq) requiring **no credit or debit card**.
 - **Ultra-Low Memory Footprint**: Replaces heavy local PyTorch embedding models (~450 MB RAM) with Google Gemini Embeddings API (~15 MB RAM), allowing Django, Gunicorn, and background Celery to co-exist stably inside Render's 512 MB free RAM ceiling.
 - **Native Cloud Storage**: Employs Supabase's native Python SDK (`supabase-py`) for PDF storage, eliminating heavyweight S3/boto3 dependencies.
@@ -97,11 +99,11 @@ flowchart TD
 | :--- | :--- |
 | **Frontend** | React 19, TypeScript (Strict), Tailwind CSS v4, Vite 8, React Router, `pdfjs-dist`, `react-markdown`, `remark-gfm`, Lucide Icons |
 | **Backend Framework** | Python 3.11/3.13, Django 6.1, Django REST Framework (DRF), WhiteNoise, `dj-database-url`, Gunicorn |
-| **AI & LLM Orchestration** | LangChain 1.5, LangGraph 1.2, Groq API (`llama-3.3-70b-versatile`), Google Gemini Embedding API (`text-embedding-004`) |
+| **AI & LLM Orchestration** | LangChain 1.5, LangGraph 1.2, Groq API (`llama-3.3-70b-versatile`), Google Gemini Embedding API (`gemini-embedding-001`, 768 dims) |
 | **Vector Store** | Supabase PostgreSQL + `pgvector` (Cosine distance similarity, MMR search), ChromaDB (local development) |
 | **Task Queue & Caching** | Celery 5.x, Upstash Redis over TLS (`rediss://`), `django-celery-results` |
 | **Object Storage** | Supabase Storage (native `supabase-py` SDK) |
-| **Testing** | Django Test Framework (124 automated unit & integration tests) |
+| **Testing** | Django Test Framework (136 automated unit & integration tests) |
 
 ---
 
@@ -122,7 +124,7 @@ docuMind/
 │   │   ├── views.py             # REST API endpoints (Auth, Documents, Chat, Tools)
 │   │   ├── tasks.py             # Celery background tasks (Ingestion, Memory extraction)
 │   │   ├── supabase_storage.py  # Native Supabase Storage backend (supabase-py)
-│   │   └── tests/               # 124 unit and integration tests
+│   │   └── tests/               # 136 unit and integration tests
 │   ├── requirements.txt         # Production backend dependencies
 │   └── start.sh                 # Production bootstrapper (Migrations + Celery + Gunicorn)
 ├── frontend/                    # React 19 + TypeScript + Vite frontend
@@ -216,11 +218,11 @@ cd backend
 python manage.py test core
 ```
 ```
-Found 124 test(s).
+Found 136 test(s).
 Creating test database for alias 'default'...
-...................................................................................
+........................................................................................................................................
 ----------------------------------------------------------------------
-Ran 124 tests in 8.972s
+Ran 136 tests in 11.636s
 
 OK
 ```
@@ -246,7 +248,7 @@ This project is tailored specifically for **zero-cost, zero-credit-card deployme
 | **File Storage** | [Supabase Storage](https://supabase.com/) | 1 GB free bucket storage |
 | **Message Broker** | [Upstash](https://upstash.com/) | 10,000 commands/day free Redis |
 | **LLM Inference** | [Groq](https://console.groq.com/) | High-rate free tier for Llama 3.3 70B |
-| **Embeddings** | [Google AI Studio](https://aistudio.google.com/)| 1,500 requests/day free tier |
+| **Embeddings** | [Google AI Studio](https://aistudio.google.com/)| 100 RPM, 30K TPM, 1,000 RPD (`gemini-embedding-001`) |
 
 ### Step-by-Step Production Deployment
 1. **Database & Vectors (Supabase)**: Create a free project at [Supabase](https://supabase.com/). In SQL Editor, execute:

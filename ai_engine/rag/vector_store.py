@@ -1,7 +1,10 @@
 import os
 import sys
 import hashlib
+import logging
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 
 def get_vector_store(embedding_model):
@@ -53,15 +56,6 @@ def create_vector_store(chunks, embedding_model, document_id, user_id):
         documents.append(chunk.page_content)
         metadatas.append(metadata)
 
-    embeddings = embedding_model.embed_documents(documents)
-
-    vector_store._collection.upsert(
-        ids=ids,
-        documents=documents,
-        metadatas=metadatas,
-        embeddings=embeddings
-    )
-
     existing = vector_store._collection.get(
         where={
             "$and": [
@@ -72,9 +66,47 @@ def create_vector_store(chunks, embedding_model, document_id, user_id):
         include=[]
     )
 
-    existing_ids = set(existing.get("ids", []))
-
+    existing_ids = set(existing.get("ids", []) or [])
     new_ids = set(ids)
+
+    pending = [
+        (chunk_id, doc_text, meta)
+        for chunk_id, doc_text, meta in zip(ids, documents, metadatas)
+        if chunk_id not in existing_ids
+    ]
+
+    skipped_existing = len(ids) - len(pending)
+    if skipped_existing > 0:
+        logger.info(
+            "Resuming indexing for document %s: skipping %s already-indexed chunk(s), %s remaining",
+            document_id,
+            skipped_existing,
+            len(pending),
+        )
+
+    batch_size = max(1, int(os.getenv("EMBEDDING_UPSERT_BATCH_SIZE", "25")))
+    for start in range(0, len(pending), batch_size):
+        batch = pending[start:start + batch_size]
+        batch_ids = [item[0] for item in batch]
+        batch_docs = [item[1] for item in batch]
+        batch_metas = [item[2] for item in batch]
+
+        batch_embeddings = embedding_model.embed_documents(batch_docs)
+
+        vector_store._collection.upsert(
+            ids=batch_ids,
+            documents=batch_docs,
+            metadatas=batch_metas,
+            embeddings=batch_embeddings
+        )
+        logger.info(
+            "Upserted batch %s-%s of %s pending chunk(s) for document %s",
+            start + 1,
+            start + len(batch),
+            len(pending),
+            document_id,
+        )
+
     stale_ids = existing_ids - new_ids
 
     if stale_ids:

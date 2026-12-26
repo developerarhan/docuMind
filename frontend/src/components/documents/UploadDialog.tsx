@@ -13,7 +13,7 @@ import { Button } from "../../components/ui/Button";
 import { Alert } from "../../components/ui/Alert";
 import { FormField } from "../../components/ui/FormField";
 import { Input } from "../../components/ui/Input";
-import { validatePdfFile } from "../../features/documents/uploadValidation";
+import { MAX_PDF_PAGES, UPLOAD_LIMITS_LABEL, validatePdfFile } from "../../features/documents/uploadValidation";
 
 type UploadPhase = "idle" | "uploading" | "finalizing";
 
@@ -150,7 +150,7 @@ export function UploadDialog({ open, onClose }: UploadDialogProps) {
       open={open}
       onClose={guardClose}
       title="Add a document"
-      description="Upload a PDF to read, search, and discuss. Files are processed in the background."
+      description={`Upload a PDF (up to ${MAX_PDF_PAGES} pages, 10 MB max) to read, search, and discuss. Files are processed in the background.`}
       footer={
         <>
           <Button variant="secondary" size="sm" onClick={guardClose} disabled={isBusy}>
@@ -243,7 +243,7 @@ export function UploadDialog({ open, onClose }: UploadDialogProps) {
                 from your device
               </p>
               <p className="mt-3 text-[10px] uppercase tracking-[0.12em] text-faint">
-                PDF only · up to 10 MB
+                {UPLOAD_LIMITS_LABEL}
               </p>
             </>
           )}
