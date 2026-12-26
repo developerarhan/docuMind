@@ -48,6 +48,8 @@ def get_checkpointer():
                     kwargs={
                         "autocommit": True,
                         "row_factory": dict_row,
+                        # Disable psycopg3 prepared statements for Supabase/PgBouncer transaction pooling
+                        "prepare_threshold": None,
                     },
                 )
 

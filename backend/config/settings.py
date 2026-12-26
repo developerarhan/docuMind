@@ -137,6 +137,8 @@ if database_url and 'test' not in sys.argv:
             ssl_require=True,
         )
     }
+    # Disable psycopg3 prepared statements for Supabase/PgBouncer transaction pooling (port 6543)
+    DATABASES["default"].setdefault("OPTIONS", {})["prepare_threshold"] = None
 else:
     DATABASES = {
         "default": {
