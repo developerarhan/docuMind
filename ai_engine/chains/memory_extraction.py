@@ -12,4 +12,6 @@ model = ChatGroq(
     model=groq_model
 )
 
-memory_extraction_chain = memory_extraction_prompt | model.with_structured_output(MemoryExtractionResult)
+memory_extraction_chain = memory_extraction_prompt | model.with_structured_output(
+    MemoryExtractionResult, method="json_mode"
+)

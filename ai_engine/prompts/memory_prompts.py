@@ -32,6 +32,9 @@ memory_extraction_prompt = ChatPromptTemplate.from_messages([
         Return zero, one, or multiple memories.
 
         If no useful information is found, return an empty list.
+
+        Respond strictly with valid JSON matching this schema:
+        {{"memories": [{{"memory": "<fact to remember>", "category": "preference" | "learning_goal" | "personal_context" | "interest" | "other"}}]}}
         """
     ),
     (
@@ -95,7 +98,9 @@ memory_decision_prompt = ChatPromptTemplate.from_messages([
         corrects, replaces, or changes an existing fact.
         - Preserve complementary memories as separate records.
 
-        Return your decision using the provided structured schema.
+        Return your decision as valid JSON matching this schema:
+        {{"action": "CREATE" | "UPDATE" | "DELETE" | "NO_ACTION", "memory_id": <integer or null>, "reason": "<explanation>"}}
+        Use null for memory_id when action is CREATE or NO_ACTION.
         """
     ),
     (

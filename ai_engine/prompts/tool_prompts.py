@@ -10,6 +10,7 @@ summary_prompt = ChatPromptTemplate.from_messages([
         "Use only information from the supplied document. "
         "Do not invent facts or concepts. "
         "If the document lacks enough information, provide fewer items rather than fabricating content. "
+        "Respond strictly with valid JSON matching this schema: {{\"summary\": \"<concise summary>\"}}."
     ),
     (
         "human",
@@ -25,6 +26,8 @@ concepts_prompt = ChatPromptTemplate.from_messages([
         "Use only information from the supplied document. "
         "Do not invent facts or concepts. "
         "If the document lacks enough information, provide fewer items rather than fabricating content. "
+        "Respond strictly with valid JSON matching this schema: "
+        "{{\"concepts\": [{{\"name\": \"<concept>\", \"explanation\": \"<short explanation>\"}}]}}."
     ),
     (
         "human",
@@ -40,6 +43,7 @@ questions_prompt = ChatPromptTemplate.from_messages([
         "Use only information from the supplied document. "
         "Do not invent facts or concepts. "
         "If the document lacks enough information, provide fewer items rather than fabricating content. "
+        "Respond strictly with valid JSON matching this schema: {{\"questions\": [\"<question>\"]}}."
     ),
     (
         "human",
@@ -58,6 +62,10 @@ detailed_prompt = ChatPromptTemplate.from_messages([
         "Use only information from the supplied document. "
         "Do not invent facts or concepts. "
         "If the document lacks enough information, provide fewer items rather than fabricating content. "
+        "Respond strictly with valid JSON matching this schema: "
+        "{{\"summary\": \"<concise summary>\", "
+        "\"concepts\": [{{\"name\": \"<concept>\", \"explanation\": \"<short explanation>\"}}], "
+        "\"questions\": [\"<question>\"]}}."
     ),
     (
         "human",

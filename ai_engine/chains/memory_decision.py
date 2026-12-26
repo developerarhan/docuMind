@@ -12,4 +12,6 @@ model = ChatGroq(
     model=groq_model
 )
 
-memory_decision_chain = memory_decision_prompt | model.with_structured_output(MemoryDecision)
+memory_decision_chain = memory_decision_prompt | model.with_structured_output(
+    MemoryDecision, method="json_mode"
+)
